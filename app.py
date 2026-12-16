@@ -4,18 +4,35 @@ import streamlit as st
 from google import genai
 from google.genai import types
 
-# --- 1. PAGE CONFIG (Day 8: Streamlit UI) ---
+# --- 1. PAGE CONFIG (Streamlit UI) ---
 st.set_page_config(page_title="Agentic AI Data Analyst", page_icon="🤖", layout="wide")
 st.title("🤖 Agentic AI SQL & Data Analyst")
 st.caption("Ask questions in plain English! Powered by Agentic AI, SQL & Pandas.")
 
+# Load default API key from Streamlit Secrets if available
+default_api_key = ""
+try:
+    default_api_key = st.secrets.get("GEMINI_API_KEY", "")
+except Exception:
+    default_api_key = ""
+
 # Sidebar for API Key
 with st.sidebar:
-    api_key = st.text_input("Enter Google Gemini API Key", type="password")
+    api_key = st.text_input(
+        "Enter Google Gemini API Key",
+        value=default_api_key,
+        type="password",
+        help="Loaded automatically from Secrets if configured."
+    )
     st.markdown("### 💡 Sample Questions to Try:")
-    st.info("- Show all students with attendance below 75%\n- What is the average CGPA by department?\n- List top 3 students in IT department")
+    st.info(
+        "- Show all students with attendance below 75%\n"
+        "- What is the average CGPA by department?\n"
+        "- List top 3 students in IT department\n"
+        "- How many students are placed in each department?"
+    )
 
-# --- 2. SETUP SAMPLE SQL DATABASE (Day 10: SQL) ---
+# --- 2. SETUP SAMPLE SQL DATABASE ---
 def init_db():
     conn = sqlite3.connect("college.db")
     cursor = conn.cursor()
@@ -47,10 +64,9 @@ def init_db():
 
 init_db()
 
-# --- 3. DEFINE AGENT TOOL WITH GUARDRAILS (Day 6 & 7: Tools + Guardrails) ---
+# --- 3. DEFINE AGENT TOOL WITH GUARDRAILS ---
 def run_sql_query(query: str) -> str:
     """Executes a read-only SELECT SQL query on the students database and returns results."""
-    # Guardrail: Block destructive queries
     forbidden = ["DROP", "DELETE", "UPDATE", "INSERT", "ALTER", "TRUNCATE"]
     if any(word in query.upper() for word in forbidden):
         return "ERROR: Guardrail triggered! Only SELECT queries are allowed."
@@ -59,7 +75,6 @@ def run_sql_query(query: str) -> str:
         conn = sqlite3.connect("college.db")
         df = pd.read_sql_query(query, conn)
         conn.close()
-        # Store dataframe in session state to display chart/table in UI
         st.session_state["last_df"] = df
         st.session_state["last_query"] = query
         return df.to_string(index=False)
@@ -73,47 +88,54 @@ if st.button("Ask AI Agent") and user_prompt:
     if not api_key:
         st.warning("Please enter your Gemini API Key in the sidebar!")
     else:
+        # Clear previous query results before running new one
+        st.session_state.pop("last_df", None)
+        st.session_state.pop("last_query", None)
+
         with st.spinner("AI Agent is thinking & querying SQL..."):
-            client = genai.Client(api_key=api_key)
-            
-            system_instruction = """
-            You are an expert Data Analyst Agent. You have access to a SQLite database table named 'students' 
-            with columns: (id, name, department, cgpa, attendance, placed).
-            When the user asks a question, generate a valid SQLite SELECT query and call the 'run_sql_query' tool.
-            After getting the data, explain the insights clearly in 2-3 sentences.
-            """
-            
-            response = client.models.generate_content(
-                model="gemini-2.5-flash",
-                contents=user_prompt,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_instruction,
-                    tools=[run_sql_query],
-                    temperature=0.1,
-                ),
-            )
-            
-            # Display AI Explanation
-            st.subheader("🧠 AI Agent Insights")
-            st.write(response.text)
-            
-            # Display Generated SQL & Data Visualizations (Day 1 & 2: Pandas + Charts)
-            if "last_query" in st.session_state:
-                with st.expander("🔍 View SQL Query Executed by Agent"):
-                    st.code(st.session_state["last_query"], language="sql")
-            
-            if "last_df" in st.session_state and not st.session_state["last_df"].empty:
-                df = st.session_state["last_df"]
-                col1, col2 = st.columns(2)
-                with col1:
-                    st.subheader("📋 Data Table")
-                    st.dataframe(df, use_container_width=True)
-                with col2:
-                    st.subheader("📊 Visual Chart")
-                    numeric_cols = df.select_dtypes(include=["float64", "int64"]).columns.tolist()
-                    text_cols = df.select_dtypes(include=["object"]).columns.tolist()
-                    if numeric_cols and text_cols:
-                        st.bar_chart(df.set_index(text_cols[0])[numeric_cols[0]])
-                    else:
-                        st.info("Chart available when grouping by text & numbers (e.g., average CGPA by department).")
-          
+            try:
+                client = genai.Client(api_key=api_key)
+                
+                system_instruction = """
+                You are an expert Data Analyst Agent. You have access to a SQLite database table named 'students' 
+                with columns: (id, name, department, cgpa, attendance, placed).
+                When the user asks a question, generate a valid SQLite SELECT query and call the 'run_sql_query' tool.
+                After getting the data, explain the insights clearly in 2-3 sentences.
+                """
+                
+                response = client.models.generate_content(
+                    model="gemini-3.5-flash-lite",
+                    contents=user_prompt,
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_instruction,
+                        tools=[run_sql_query],
+                        temperature=0.1,
+                    ),
+                )
+                
+                # Display AI Explanation
+                st.subheader("🧠 AI Agent Insights")
+                st.write(response.text)
+                
+                # Display Generated SQL
+                if "last_query" in st.session_state:
+                    with st.expander("🔍 View SQL Query Executed by Agent"):
+                        st.code(st.session_state["last_query"], language="sql")
+                
+                # Display Data Table & Visual Chart
+                if "last_df" in st.session_state and not st.session_state["last_df"].empty:
+                    df = st.session_state["last_df"]
+                    col1, col2 = st.columns(2)
+                    with col1:
+                        st.subheader("📋 Data Table")
+                        st.dataframe(df, use_container_width=True)
+                    with col2:
+                        st.subheader("📊 Visual Chart")
+                        numeric_cols = df.select_dtypes(include=["float64", "int64"]).columns.tolist()
+                        text_cols = df.select_dtypes(include=["object"]).columns.tolist()
+                        if numeric_cols and text_cols:
+                            st.bar_chart(df.set_index(text_cols[0])[numeric_cols[0]])
+                        elif numeric_cols:
+                            st.bar_chart(df[numeric_cols[0]])
+            except Exception as e:
+                st.error(f"Error: {str(e)}")
