@@ -4,19 +4,16 @@ import streamlit as st
 from google import genai
 from google.genai import types
 
-# --- 1. PAGE CONFIG (Streamlit UI) ---
 st.set_page_config(page_title="Agentic AI Data Analyst", page_icon="🤖", layout="wide")
 st.title("🤖 Agentic AI SQL & Data Analyst")
 st.caption("Ask questions in plain English! Powered by Agentic AI, SQL & Pandas.")
 
-# Load default API key from Streamlit Secrets if available
 default_api_key = ""
 try:
     default_api_key = st.secrets.get("GEMINI_API_KEY", "")
 except Exception:
     default_api_key = ""
 
-# Sidebar for API Key
 with st.sidebar:
     api_key = st.text_input(
         "Enter Google Gemini API Key",
@@ -32,7 +29,6 @@ with st.sidebar:
         "- How many students are placed in each department?"
     )
 
-# --- 2. SETUP SAMPLE SQL DATABASE ---
 def init_db():
     conn = sqlite3.connect("college.db")
     cursor = conn.cursor()
@@ -64,7 +60,6 @@ def init_db():
 
 init_db()
 
-# --- 3. DEFINE AGENT TOOL WITH GUARDRAILS ---
 def run_sql_query(query: str) -> str:
     """Executes a read-only SELECT SQL query on the students database and returns results."""
     forbidden = ["DROP", "DELETE", "UPDATE", "INSERT", "ALTER", "TRUNCATE"]
@@ -81,7 +76,6 @@ def run_sql_query(query: str) -> str:
     except Exception as e:
         return f"SQL Error: {str(e)}"
 
-# --- 4. RUN THE AI AGENT ---
 user_prompt = st.text_input("Ask your database anything:", placeholder="e.g., Show department-wise average CGPA")
 
 if st.button("Ask AI Agent") and user_prompt:
@@ -111,16 +105,13 @@ if st.button("Ask AI Agent") and user_prompt:
                     ),
                 )
 
-                # Display AI Explanation
                 st.subheader("🧠 AI Agent Insights")
                 st.write(response.text)
 
-                # Display Generated SQL
                 if "last_query" in st.session_state:
                     with st.expander("🔍 View SQL Query Executed by Agent"):
                         st.code(st.session_state["last_query"], language="sql")
 
-                # Display Data Table & Visual Chart
                 if "last_df" in st.session_state and not st.session_state["last_df"].empty:
                     df = st.session_state["last_df"]
                     col1, col2 = st.columns(2)
