@@ -70,7 +70,7 @@ def run_sql_query(query: str) -> str:
     forbidden = ["DROP", "DELETE", "UPDATE", "INSERT", "ALTER", "TRUNCATE"]
     if any(word in query.upper() for word in forbidden):
         return "ERROR: Guardrail triggered! Only SELECT queries are allowed."
-    
+
     try:
         conn = sqlite3.connect("college.db")
         df = pd.read_sql_query(query, conn)
@@ -88,54 +88,52 @@ if st.button("Ask AI Agent") and user_prompt:
     if not api_key:
         st.warning("Please enter your Gemini API Key in the sidebar!")
     else:
-        # Clear previous query results before running new one
         st.session_state.pop("last_df", None)
         st.session_state.pop("last_query", None)
 
         with st.spinner("AI Agent is thinking & querying SQL..."):
             try:
                 client = genai.Client(api_key=api_key)
-                
+
                 system_instruction = """
                 You are an expert Data Analyst Agent. You have access to a SQLite database table named 'students' 
                 with columns: (id, name, department, cgpa, attendance, placed).
                 When the user asks a question, generate a valid SQLite SELECT query and call the 'run_sql_query' tool.
                 After getting the data, explain the insights clearly in 2-3 sentences.
                 """
-                
+
                 response = client.models.generate_content(
                     model="gemini-3.5-flash-lite",
                     contents=user_prompt,
                     config=types.GenerateContentConfig(
                         system_instruction=system_instruction,
                         tools=[run_sql_query],
-                        temperature=0.1,
                     ),
                 )
-                
+
                 # Display AI Explanation
                 st.subheader("🧠 AI Agent Insights")
                 st.write(response.text)
-                
+
                 # Display Generated SQL
                 if "last_query" in st.session_state:
                     with st.expander("🔍 View SQL Query Executed by Agent"):
                         st.code(st.session_state["last_query"], language="sql")
-                
+
                 # Display Data Table & Visual Chart
                 if "last_df" in st.session_state and not st.session_state["last_df"].empty:
                     df = st.session_state["last_df"]
                     col1, col2 = st.columns(2)
                     with col1:
-                        st.subheader("📋 Data Table")
+                        st.markdown("### 📊 Query Results")
                         st.dataframe(df, use_container_width=True)
                     with col2:
-                        st.subheader("📊 Visual Chart")
-                        numeric_cols = df.select_dtypes(include=["float64", "int64"]).columns.tolist()
-                        text_cols = df.select_dtypes(include=["object"]).columns.tolist()
-                        if numeric_cols and text_cols:
-                            st.bar_chart(df.set_index(text_cols[0])[numeric_cols[0]])
-                        elif numeric_cols:
-                            st.bar_chart(df[numeric_cols[0]])
+                        numeric_cols = df.select_dtypes(include="number").columns.tolist()
+                        non_numeric_cols = df.select_dtypes(exclude="number").columns.tolist()
+                        if numeric_cols and non_numeric_cols:
+                            st.markdown("### 📈 Visual Summary")
+                            chart_df = df.set_index(non_numeric_cols[0])[numeric_cols]
+                            st.bar_chart(chart_df)
+
             except Exception as e:
                 st.error(f"Error: {str(e)}")
