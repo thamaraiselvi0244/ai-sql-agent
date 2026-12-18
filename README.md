@@ -38,9 +38,8 @@ An Agentic AI web application built with **Python**, **Google Gemini API**, **SQ
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/thamaraiselvi0244/ai-sql-agent.git
-cd ai-sql-agent
-
+   git clone https://github.com
+   cd ai-sql-agent
    ```
 
 2. **Install dependencies:**
