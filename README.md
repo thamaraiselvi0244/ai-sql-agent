@@ -1,6 +1,6 @@
 # 🤖 Agentic AI SQL & Data Analyst (`ai-sql-agent`)
 
-🔗 **Live Demo:** https://ai-sql-agent-cxh8msywhe8vwlz7vialdb.streamlit.app/
+🔗 **Live Demo:** https://ai-sql-agent-streamlit.app/
 
 An Agentic AI web application built with **Python**, **Google Gemini API**, **SQLite**, **Pandas**, and **Streamlit** that translates plain-English questions into safe SQL queries, executes them on a relational database, and generates automated insights and interactive charts.
 
